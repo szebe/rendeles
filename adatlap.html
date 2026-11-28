@@ -73,7 +73,7 @@ const BENEFITS = [
 let portal = null, step = 'form', sending = false;
 const f = { full_name:'', birth_name:'', same_birth_name:true, mother_name:'', birth_place:'', birth_date:'', tax_id:'', taj_number:'',
   citizenship:'magyar', id_card_number:'', education:'', qualification:'', address:'', mailing_address:'', phone:'', email:'', bank_account:'',
-  emergency_contact_name:'', emergency_contact_phone:'', children:[], tax_benefits:[], is_pensioner:null, reduced_work_capacity:null,
+  emergency_contact_name:'', emergency_contact_phone:'', children:[], tax_benefits:[], is_pensioner:null, pension_id:'', reduced_work_capacity:null,
   had_job_this_year:null, prev_employer:'' };
 let files = []; // {name, mime, data(base64)}
 let errors = {};
@@ -169,6 +169,7 @@ function render() {
 
   h += `<h2>Nyilatkozatok</h2>`;
   h += yn('is_pensioner', 'Nyugdíjas vagy?');
+  if (f.is_pensioner) h += inp('pension_id', 'Nyugdíjas törzsszám', { mode: 'numeric', ph: '123-45678-9', hint: '(csak a számokat írd, a kötőjelet az oldal teszi be)' });
   h += yn('reduced_work_capacity', 'Megváltozott munkaképességű vagy?');
   h += yn('had_job_this_year', 'Volt idén előző munkahelyed?');
   if (f.had_job_this_year) {
@@ -207,6 +208,7 @@ function validate() {
   if (f.tax_benefits.includes('csaladi') && (!f.children.length || f.children.some((c) => !c.tax_id)))
     errors.benefits = 'A családi kedvezményhez add meg a gyermekeket az adóazonosító jelükkel';
   for (const k of ['is_pensioner', 'reduced_work_capacity', 'had_job_this_year']) if (f[k] === null) errors[k] = 'Válassz: igen vagy nem';
+  if (f.is_pensioner && !/^\d{3}-\d{5}-\d$/.test(f.pension_id || '')) errors.pension_id = 'A nyugdíjas törzsszám 9 számjegy (pl. 191-70612-0)';
   return Object.keys(errors).length === 0;
 }
 
@@ -221,7 +223,7 @@ function renderReview() {
     ${r('Bankszámlaszám', f.bank_account)}${r('Értesítendő személy', `${f.emergency_contact_name} – ${f.emergency_contact_phone}`)}</div>`;
   h += `<div class="sum">${r('Gyermekek', f.children.length ? f.children.map((c) => `${c.name} (${hu(c.birth_date)})`).join(', ') : 'nincs')}
     ${r('Adókedvezmények', f.tax_benefits.length ? BENEFITS.filter((b) => f.tax_benefits.includes(b[0])).map((b) => b[1]).join(', ') : 'nem kérek')}
-    ${r('Nyugdíjas', f.is_pensioner ? 'Igen' : 'Nem')}${r('Megváltozott munkaképességű', f.reduced_work_capacity ? 'Igen' : 'Nem')}
+    ${r('Nyugdíjas', f.is_pensioner ? 'Igen' : 'Nem')}${f.is_pensioner ? r('Nyugdíjas törzsszám', f.pension_id) : ''}${r('Megváltozott munkaképességű', f.reduced_work_capacity ? 'Igen' : 'Nem')}
     ${r('Idén előző munkahely', f.had_job_this_year ? (f.prev_employer || 'Igen') : 'Nem')}${f.had_job_this_year ? r('Kilépő papír', files.length ? `${files.length} fájl` : 'nincs feltöltve') : ''}</div>`;
   $('app').innerHTML = h;
   $('bar').innerHTML = `<button class="send" id="submit">Jóváhagyom és elküldöm</button><button class="send sec" id="back">Vissza a javításhoz</button>`;
@@ -231,6 +233,11 @@ function renderReview() {
 // ---------- események ----------
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.dataset.k === 'pension_id') {
+    // Csak számjegy, a kötőjelek maguktól: 191706120 → 191-70612-0
+    const d = t.value.replace(/\D/g, '').slice(0, 9);
+    t.value = d.length <= 3 ? d : d.length <= 8 ? d.slice(0, 3) + '-' + d.slice(3) : d.slice(0, 3) + '-' + d.slice(3, 8) + '-' + d.slice(8);
+  }
   if (t.dataset.k) f[t.dataset.k] = t.value;
   if (t.dataset.kid !== undefined) f.children[+t.dataset.kid][t.dataset.kf] = t.value;
 });

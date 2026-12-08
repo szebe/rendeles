@@ -8,6 +8,12 @@
 <meta name="theme-color" content="#2338F5">
 <title>SupaClean – Anyagigény</title>
 <link rel="icon" href="favicon.png">
+<!-- Kezdőképernyő-ikon: a start_url szándékosan nincs megadva, így a személyes linket (…?k=) nyitja meg -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SupaClean">
 <style>
   :root { --cobalt:#2338F5; --teal:#1FD1BF; --teal-d:#0E9F90; --ink:#0B1B2B; --muted:#64748B; --line:#E2E8F0; --bg:#F4F6FB; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -56,6 +62,12 @@
 <nav class="nav" id="nav" hidden>
   <button data-v="anyag" class="on">🧴 Anyag</button><button data-v="szabadsag">🏖 Szabadság</button><button data-v="beteg">🤒 Beteg vagyok</button>
 </nav>
+<div id="install" hidden style="margin:12px 14px 0;padding:12px 14px;background:#fff;border:1px solid #E2E8F0;border-radius:14px;font-size:15px;display:flex;gap:10px;align-items:center">
+  <span style="font-size:22px">📲</span>
+  <span id="installText" style="flex:1">Tedd ki az ikont a kezdőképernyőre, hogy mindig kéznél legyen!</span>
+  <button id="installBtn" hidden style="background:#2338F5;color:#fff;border:0;border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px">Kiteszem</button>
+  <button id="installX" style="background:none;border:0;font-size:20px;color:#94A3B8">✕</button>
+</div>
 <main id="app"><div class="center muted">Betöltés…</div></main>
 <div class="bar" id="bar" hidden><button class="send" id="send" disabled>Igény leadása</button></div>
 <script>
@@ -65,7 +77,12 @@ const CATS = ['Vegyszer', 'Eszköz', 'Szemeteszsák', 'Papíráru', 'Egyéb'];
 
 // A kód a link # utáni részében van (nem kerül a szerver naplóiba); régi ?k= formátum is működik
 const params = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
-const token = params.get('k') || '';
+// A személyes kódot a telefon megjegyzi: a kezdőképernyő-ikonról indítva is a saját oldal nyílik meg
+let token = params.get('k') || '';
+try {
+  if (token) localStorage.setItem('supaclean_k', token);
+  else token = localStorage.getItem('supaclean_k') || '';
+} catch (e) { /* privát mód: nincs tárolás */ }
 let data = null, customer = null, qty = {}, q = '', note = '', sending = false;
 let view = params.get('v') || 'anyag', ab = null; // ab: szabadság/betegség adatok
 const lv = { from: '', to: '', repl: '', note: '' }; const sk = { from: new Date().toISOString().slice(0, 10), to: '', note: '' };
@@ -319,6 +336,28 @@ $('send').addEventListener('click', async () => {
 });
 
 load();
+
+// Kezdőképernyő-ikon ajánlása (csak böngészőben, ha még nincs kitéve és nem zárta be)
+(() => {
+  const box = document.getElementById('install');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let hidden = false;
+  try { hidden = localStorage.getItem('supaclean_install_x') === '1'; } catch (e) {}
+  if (standalone || hidden) return;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  document.getElementById('installText').textContent = ios
+    ? 'Ikon a kezdőképernyőre: alul a Megosztás gomb, majd „Főképernyőhöz adás”.'
+    : 'Ikon a kezdőképernyőre: jobb fent ⋮ menü, majd „Hozzáadás a kezdőképernyőhöz”.';
+  box.hidden = false;
+  let ev = null;
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); ev = e;
+    document.getElementById('installText').textContent = 'Tedd ki az ikont a kezdőképernyőre, hogy mindig kéznél legyen!';
+    document.getElementById('installBtn').hidden = false;
+  });
+  document.getElementById('installBtn').onclick = async () => { if (!ev) return; ev.prompt(); await ev.userChoice; box.hidden = true; };
+  document.getElementById('installX').onclick = () => { box.hidden = true; try { localStorage.setItem('supaclean_install_x', '1'); } catch (e) {} };
+})();
 </script>
 </body>
 </html>
